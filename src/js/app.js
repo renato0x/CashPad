@@ -1621,11 +1621,7 @@
     }, 400);
   }
 
-  // ---------- SW Update Notification ----------
-  const SW_UPDATE_SESSION_KEY = 'cashpad:sw-update-requested-at';
-  const SW_DISMISSED_VERSION_KEY = 'cashpad:sw-update-dismissed-version';
-  const SW_UPDATE_RETRY_WINDOW = 30000;
-  let swWaiting = null;
+  // ---------- Service worker ----------
   let swReloading = false;
   function reloadUpdatedApp(){
     if(swReloading) return;
@@ -1633,125 +1629,31 @@
     location.reload();
   }
 
-  function removeUpdateToast(){
-    const toast = document.querySelector('.toast-update');
-    if(toast) toast.remove();
+  function activateServiceWorker(worker){
+    try{ worker.postMessage({type: 'SKIP_WAITING'}); }
+    catch(error){ console.warn('Service Worker update:', error); }
   }
 
-  function hasRecentUpdateRequest(){
-    const requestedAt = Number(sessionStorage.getItem(SW_UPDATE_SESSION_KEY));
-    return requestedAt > 0 && Date.now() - requestedAt < SW_UPDATE_RETRY_WINDOW;
-  }
-
-  function getServiceWorkerVersion(worker){
-    return new Promise(resolve => {
-      const channel = new MessageChannel();
-      const timeout = setTimeout(() => resolve(null), 1000);
-      channel.port1.onmessage = event => {
-        clearTimeout(timeout);
-        resolve(event.data?.type === 'SW_VERSION' ? event.data.version : null);
-      };
-      try{
-        worker.postMessage({type: 'GET_VERSION'}, [channel.port2]);
-      }catch(error){
-        clearTimeout(timeout);
-        resolve(null);
-      }
-    });
-  }
-
-  function rememberServiceWorkerVersion(worker){
-    return getServiceWorkerVersion(worker).then(version => {
-      if(version) localStorage.setItem(SW_DISMISSED_VERSION_KEY, version);
-      return version;
-    });
-  }
-
-  async function handleWaitingServiceWorker(worker){
-    const version = await getServiceWorkerVersion(worker);
-    if(version && localStorage.getItem(SW_DISMISSED_VERSION_KEY) === version){
-      try{ worker.postMessage({type: 'SKIP_WAITING'}); }catch(error){ console.warn('Service Worker update:', error); }
-      return;
-    }
-    if(hasRecentUpdateRequest()){
-      try{
-        worker.postMessage({type: 'SKIP_WAITING'});
-        return;
-      }catch(error){
-        console.warn('Service Worker update:', error);
-        sessionStorage.removeItem(SW_UPDATE_SESSION_KEY);
-      }
-    }
-    swWaiting = worker;
-    showUpdateToast();
-  }
-
-  function applyServiceWorkerUpdate(button){
-    sessionStorage.setItem(SW_UPDATE_SESSION_KEY, String(Date.now()));
-    button.disabled = true;
-    button.textContent = 'Atualizando...';
-    removeUpdateToast();
-
-    const reloadTimer = setTimeout(reloadUpdatedApp, 5000);
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      clearTimeout(reloadTimer);
-      reloadUpdatedApp();
-    }, { once: true });
-
-    navigator.serviceWorker.getRegistration()
-      .then(registration => {
-        const worker = registration?.waiting || swWaiting;
-        if(worker){
-          rememberServiceWorkerVersion(worker);
-          worker.postMessage({type: 'SKIP_WAITING'});
-          return;
-        }
-        return registration?.update();
-      })
-      .catch(() => {
-        clearTimeout(reloadTimer);
-        reloadUpdatedApp();
-      });
-  }
-
-  function showUpdateToast(){
-    const existing = document.querySelector('.toast-update');
-    if(existing) existing.remove();
-    const el = document.createElement('div');
-    el.className = 'toast-update';
-    el.innerHTML = 'Nova versao disponivel! <button id="btnUpdateApp">Atualizar</button>';
-    document.body.appendChild(el);
-    requestAnimationFrame(() => el.classList.add('show'));
-    document.getElementById('btnUpdateApp').addEventListener('click', event => applyServiceWorkerUpdate(event.currentTarget));
-  }
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js').then(reg => {
-      if(reg.waiting){
-        handleWaitingServiceWorker(reg.waiting);
-      } else {
-        sessionStorage.removeItem(SW_UPDATE_SESSION_KEY);
-      }
+      if(reg.waiting) activateServiceWorker(reg.waiting);
       reg.addEventListener('updatefound', () => {
         const newWorker = reg.installing;
         if(newWorker){
           newWorker.addEventListener('statechange', () => {
             if(newWorker.state === 'installed' && navigator.serviceWorker.controller){
-              handleWaitingServiceWorker(newWorker);
+              activateServiceWorker(newWorker);
             }
           });
         }
       });
+      reg.update().catch(() => undefined);
     }).catch(error => {
       console.error('Service Worker:', error);
       toast('Nao foi possivel preparar o modo offline');
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      swWaiting = null;
-      removeUpdateToast();
-      if(hasRecentUpdateRequest()){
-        sessionStorage.removeItem(SW_UPDATE_SESSION_KEY);
-        reloadUpdatedApp();
-      }
+      reloadUpdatedApp();
     });
   }
 

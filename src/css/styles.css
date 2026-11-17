@@ -621,23 +621,6 @@ input.mono-input{ font-family:'IBM Plex Mono', monospace; font-weight:600; font-
   margin-top:12px;
 }
 
-/* ---------- Update Toast ---------- */
-.toast-update{
-  position:fixed; top:0; left:0; right:0;
-  background:var(--ink); color:var(--paper);
-  text-align:center; padding:14px 20px;
-  font-size:14px; font-weight:600; z-index:100;
-  transform:translateY(-100%);
-  transition:transform .3s ease;
-}
-.toast-update.show{ transform:translateY(0); }
-.toast-update button{
-  background:none; border:1px solid rgba(255,255,255,0.4);
-  color:var(--paper); border-radius:8px; padding:5px 14px;
-  font-size:13px; font-weight:700; cursor:pointer;
-  margin-left:10px; vertical-align:middle;
-}
-
 /* ---------- Theme Toggle ---------- */
 .theme-row{
   display:flex; align-items:center; justify-content:space-between;
