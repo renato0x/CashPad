@@ -877,6 +877,32 @@
     return ' (' + String(date.getDate()).padStart(2, '0') + '/' + String(date.getMonth() + 1).padStart(2, '0') + ')';
   }
 
+  function hasDescriptionDateSuffix(description){
+    return /\s\(\d{2}\/\d{2}\)\s*$/.test(description);
+  }
+
+  function withoutDescriptionDateSuffix(description){
+    return description.replace(/\s\(\d{2}\/\d{2}\)\s*$/, '');
+  }
+
+  function syncDescriptionDateInput(){
+    const descEl = document.getElementById('fDesc');
+    const date = dateFromInput(document.getElementById('fDate').value);
+    if(!date) return;
+
+    const shouldShowDate = !form.editingId ||
+      document.getElementById('fDate').value !== form.originalDate ||
+      hasDescriptionDateSuffix(descEl.value);
+    if(!shouldShowDate) return;
+
+    const cursor = descEl.selectionStart;
+    const description = withoutDescriptionDateSuffix(descEl.value).trimEnd();
+    descEl.value = description ? description + descriptionDateSuffix(date) : '';
+    if(document.activeElement === descEl && cursor !== null){
+      descEl.setSelectionRange(Math.min(cursor, description.length), Math.min(cursor, description.length));
+    }
+  }
+
   function resetForm(){
     clearFieldErrors();
     form = { editingId: null, mode: 'simples', participants: new Set(), items: [], payer: YOU_ID, originalDate: null };
@@ -976,11 +1002,12 @@
   function transferTrailingPrice(descriptionInput, valueInput, mode, focusValue){
     if(mode !== 'simples') return false;
 
-    const result = extractTrailingPrice(descriptionInput.value);
+    const result = extractTrailingPrice(withoutDescriptionDateSuffix(descriptionInput.value));
     if(!result) return false;
 
     descriptionInput.value = result.description;
     valueInput.value = result.value;
+    syncDescriptionDateInput();
     if(focusValue) valueInput.focus();
     return true;
   }
@@ -1001,6 +1028,7 @@
 
   const descriptionInput = document.getElementById('fDesc');
   const totalValueInput = document.getElementById('fValor');
+  const dateInput = document.getElementById('fDate');
   descriptionInput.addEventListener('keydown', e => {
     if(e.key !== 'Enter') return;
     if(transferTrailingPrice(descriptionInput, totalValueInput, form.mode, true)){
@@ -1010,6 +1038,15 @@
   descriptionInput.addEventListener('blur', () => {
     transferTrailingPrice(descriptionInput, totalValueInput, form.mode, false);
   });
+  descriptionInput.addEventListener('input', syncDescriptionDateInput);
+  descriptionInput.addEventListener('focus', () => {
+    const description = withoutDescriptionDateSuffix(descriptionInput.value);
+    if(hasDescriptionDateSuffix(descriptionInput.value)){
+      descriptionInput.setSelectionRange(description.length, description.length);
+    }
+  });
+  dateInput.addEventListener('input', syncDescriptionDateInput);
+  dateInput.addEventListener('change', syncDescriptionDateInput);
 
   function renderItems(){
     const el = document.getElementById('itemsContainer');
@@ -1155,10 +1192,10 @@
       hasError = true;
     }
     if(selectedDate && shouldSyncDescriptionDate){
-      const descriptionWithoutDate = description.replace(/\s\(\d{2}\/\d{2}\)\s*$/, '');
+      const descriptionWithoutDate = withoutDescriptionDateSuffix(description);
       const descriptionWithDate = descriptionWithoutDate + descriptionDateSuffix(selectedDate);
       if(descriptionWithDate.length > 60){
-        showFieldError(descEl, 'Use ate 53 caracteres ao incluir a data');
+        showFieldError(descEl, 'Use ate 52 caracteres ao incluir a data');
         hasError = true;
       } else {
         description = descriptionWithDate;
