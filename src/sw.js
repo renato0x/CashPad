@@ -82,6 +82,16 @@ self.addEventListener('fetch', (event) => {
   const isNavigation = event.request.mode === 'navigate' || event.request.destination === 'document';
 
   event.respondWith((async () => {
+    if(isNavigation && event.request.cache === 'reload'){
+      try{
+        return await fetchAndCache(event.request);
+      }catch(error){
+        const fallback = await caches.match('/index.html');
+        if(fallback) return fallback;
+        throw error;
+      }
+    }
+
     const cached = await caches.match(event.request, { ignoreSearch: isNavigation });
 
     if(cached){

@@ -1630,6 +1630,37 @@
   // ---------- SW Update Notification ----------
   let swWaiting = null;
   let swReloading = false;
+  function reloadUpdatedApp(){
+    if(swReloading) return;
+    swReloading = true;
+    location.reload();
+  }
+
+  function applyServiceWorkerUpdate(button){
+    button.disabled = true;
+    button.textContent = 'Atualizando...';
+
+    const reloadTimer = setTimeout(reloadUpdatedApp, 5000);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      clearTimeout(reloadTimer);
+      reloadUpdatedApp();
+    }, { once: true });
+
+    navigator.serviceWorker.getRegistration()
+      .then(registration => {
+        const worker = registration?.waiting || swWaiting;
+        if(worker){
+          worker.postMessage({type: 'SKIP_WAITING'});
+          return;
+        }
+        return registration?.update();
+      })
+      .catch(() => {
+        clearTimeout(reloadTimer);
+        reloadUpdatedApp();
+      });
+  }
+
   function showUpdateToast(){
     const existing = document.querySelector('.toast-update');
     if(existing) existing.remove();
@@ -1638,18 +1669,7 @@
     el.innerHTML = 'Nova versao disponivel! <button id="btnUpdateApp">Atualizar</button>';
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
-    document.getElementById('btnUpdateApp').addEventListener('click', () => {
-      if(!swWaiting){
-        location.reload();
-        return;
-      }
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if(swReloading) return;
-        swReloading = true;
-        location.reload();
-      }, { once: true });
-      swWaiting.postMessage({type: 'SKIP_WAITING'});
-    });
+    document.getElementById('btnUpdateApp').addEventListener('click', event => applyServiceWorkerUpdate(event.currentTarget));
   }
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js').then(reg => {
