@@ -265,7 +265,7 @@ label.field-label{
   display:block; font-size:12px; font-weight:700; letter-spacing:0.03em;
   color: var(--ink-soft); margin: 18px 0 6px; text-transform:uppercase;
 }
-input[type=text], input[type=number], select{
+input[type=text], input[type=number], input[type=date], select{
   width:100%; padding: 13px 14px; border-radius:10px;
   border:1.5px solid var(--line); background: var(--surface);
   font-size:15px; font-family:'Manrope'; color:var(--ink);

@@ -10,7 +10,7 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
   let state = { people: [], expenses: [], settlements: [] };
-  let form = { editingId: null, mode: 'simples', participants: new Set(), items: [], payer: YOU_ID };
+  let form = { editingId: null, mode: 'simples', participants: new Set(), items: [], payer: YOU_ID, originalDate: null };
   let db = null;
   let unsubscribe = null;
   let isOnline = navigator.onLine;
@@ -860,10 +860,28 @@
   }
 
   // ---------- expense form ----------
+  function dateInputValue(date){
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return localDate.toISOString().slice(0, 10);
+  }
+
+  function dateFromInput(value){
+    const parts = String(value || '').split('-').map(Number);
+    if(parts.length !== 3 || parts.some(Number.isNaN)) return null;
+    const [year, month, day] = parts;
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+  }
+
+  function descriptionDateSuffix(date){
+    return ' (' + String(date.getDate()).padStart(2, '0') + '/' + String(date.getMonth() + 1).padStart(2, '0') + ')';
+  }
+
   function resetForm(){
     clearFieldErrors();
-    form = { editingId: null, mode: 'simples', participants: new Set(), items: [], payer: YOU_ID };
+    form = { editingId: null, mode: 'simples', participants: new Set(), items: [], payer: YOU_ID, originalDate: null };
     document.getElementById('fDesc').value = '';
+    document.getElementById('fDate').value = dateInputValue(new Date());
     document.getElementById('fValor').value = '';
     setMode('simples');
     renderPayerSelect();
@@ -1091,6 +1109,9 @@
       return item;
     });
     document.getElementById('fDesc').value = exp.description || '';
+    const existingDate = new Date(exp.date);
+    document.getElementById('fDate').value = dateInputValue(Number.isNaN(existingDate.getTime()) ? new Date() : existingDate);
+    form.originalDate = document.getElementById('fDate').value;
     const expVal = exp.value;
     document.getElementById('fValor').value = (typeof expVal === 'number' && expVal > 0) ? expVal.toFixed(2).replace('.', ',') : (expVal || '');
     setMode(exp.mode);
@@ -1118,13 +1139,30 @@
     clearFieldErrors();
     const btn = document.getElementById('btnSaveExpense');
     const descEl = document.getElementById('fDesc');
+    const dateEl = document.getElementById('fDate');
     const valEl = document.getElementById('fValor');
-    const description = descEl.value.trim();
+    let description = descEl.value.trim();
+    const selectedDate = dateFromInput(dateEl.value);
+    const shouldSyncDescriptionDate = !form.editingId || dateEl.value !== form.originalDate;
     let hasError = false;
 
     if(!description){
       showFieldError(descEl, 'Digite uma descricao');
       hasError = true;
+    }
+    if(!selectedDate){
+      showFieldError(dateEl, 'Informe uma data valida');
+      hasError = true;
+    }
+    if(selectedDate && shouldSyncDescriptionDate){
+      const descriptionWithoutDate = description.replace(/\s\(\d{2}\/\d{2}\)\s*$/, '');
+      const descriptionWithDate = descriptionWithoutDate + descriptionDateSuffix(selectedDate);
+      if(descriptionWithDate.length > 60){
+        showFieldError(descEl, 'Use ate 53 caracteres ao incluir a data');
+        hasError = true;
+      } else {
+        description = descriptionWithDate;
+      }
     }
     if(!form.participants.size){
       toast('Selecione ao menos um participante');
@@ -1153,7 +1191,7 @@
       items: form.mode==='itens' ? items : [],
       participants: Array.from(form.participants),
       payer: form.payer,
-      date: form.editingId ? (state.expenses.find(e=>e.id===form.editingId)||{}).date || Date.now() : Date.now(),
+      date: shouldSyncDescriptionDate ? selectedDate.getTime() : (state.expenses.find(e=>e.id===form.editingId)||{}).date || Date.now(),
       updatedAt: Date.now()
     };
     if(form.editingId){
