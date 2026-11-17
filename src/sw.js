@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'cashpad-mwkp6wut';
+﻿const CACHE_NAME = 'cashpad-mwkpc9b0';
 const BROKEN_CACHE_NAME = 'cashpad-mvq4yb68';
 const APP_SHELL = [
   '/',
