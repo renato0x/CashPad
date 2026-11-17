@@ -1623,6 +1623,7 @@
 
   // ---------- SW Update Notification ----------
   const SW_UPDATE_SESSION_KEY = 'cashpad:sw-update-requested-at';
+  const SW_DISMISSED_VERSION_KEY = 'cashpad:sw-update-dismissed-version';
   const SW_UPDATE_RETRY_WINDOW = 30000;
   let swWaiting = null;
   let swReloading = false;
@@ -1642,7 +1643,36 @@
     return requestedAt > 0 && Date.now() - requestedAt < SW_UPDATE_RETRY_WINDOW;
   }
 
-  function handleWaitingServiceWorker(worker){
+  function getServiceWorkerVersion(worker){
+    return new Promise(resolve => {
+      const channel = new MessageChannel();
+      const timeout = setTimeout(() => resolve(null), 1000);
+      channel.port1.onmessage = event => {
+        clearTimeout(timeout);
+        resolve(event.data?.type === 'SW_VERSION' ? event.data.version : null);
+      };
+      try{
+        worker.postMessage({type: 'GET_VERSION'}, [channel.port2]);
+      }catch(error){
+        clearTimeout(timeout);
+        resolve(null);
+      }
+    });
+  }
+
+  function rememberServiceWorkerVersion(worker){
+    return getServiceWorkerVersion(worker).then(version => {
+      if(version) localStorage.setItem(SW_DISMISSED_VERSION_KEY, version);
+      return version;
+    });
+  }
+
+  async function handleWaitingServiceWorker(worker){
+    const version = await getServiceWorkerVersion(worker);
+    if(version && localStorage.getItem(SW_DISMISSED_VERSION_KEY) === version){
+      try{ worker.postMessage({type: 'SKIP_WAITING'}); }catch(error){ console.warn('Service Worker update:', error); }
+      return;
+    }
     if(hasRecentUpdateRequest()){
       try{
         worker.postMessage({type: 'SKIP_WAITING'});
@@ -1672,6 +1702,7 @@
       .then(registration => {
         const worker = registration?.waiting || swWaiting;
         if(worker){
+          rememberServiceWorkerVersion(worker);
           worker.postMessage({type: 'SKIP_WAITING'});
           return;
         }
