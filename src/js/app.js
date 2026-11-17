@@ -1628,8 +1628,6 @@
   }
 
   // ---------- SW Update Notification ----------
-  const SW_UPDATE_SESSION_KEY = 'cashpad:sw-update-requested-at';
-  const SW_UPDATE_RETRY_WINDOW = 30000;
   let swWaiting = null;
   let swReloading = false;
   function reloadUpdatedApp(){
@@ -1639,7 +1637,6 @@
   }
 
   function applyServiceWorkerUpdate(button){
-    sessionStorage.setItem(SW_UPDATE_SESSION_KEY, String(Date.now()));
     button.disabled = true;
     button.textContent = 'Atualizando...';
 
@@ -1664,25 +1661,6 @@
       });
   }
 
-  function hasRecentUpdateRequest(){
-    const requestedAt = Number(sessionStorage.getItem(SW_UPDATE_SESSION_KEY));
-    return requestedAt > 0 && Date.now() - requestedAt < SW_UPDATE_RETRY_WINDOW;
-  }
-
-  function handleWaitingServiceWorker(worker){
-    if(hasRecentUpdateRequest()){
-      try{
-        worker.postMessage({type: 'SKIP_WAITING'});
-      }catch(error){
-        console.warn('Service Worker update:', error);
-      }
-      setTimeout(reloadUpdatedApp, 5000);
-      return;
-    }
-    swWaiting = worker;
-    showUpdateToast();
-  }
-
   function showUpdateToast(){
     const existing = document.querySelector('.toast-update');
     if(existing) existing.remove();
@@ -1696,16 +1674,16 @@
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js').then(reg => {
       if(reg.waiting){
-        handleWaitingServiceWorker(reg.waiting);
-      } else if(hasRecentUpdateRequest()){
-        setTimeout(() => sessionStorage.removeItem(SW_UPDATE_SESSION_KEY), SW_UPDATE_RETRY_WINDOW);
+        swWaiting = reg.waiting;
+        showUpdateToast();
       }
       reg.addEventListener('updatefound', () => {
         const newWorker = reg.installing;
         if(newWorker){
           newWorker.addEventListener('statechange', () => {
             if(newWorker.state === 'installed' && navigator.serviceWorker.controller){
-              handleWaitingServiceWorker(newWorker);
+              swWaiting = newWorker;
+              showUpdateToast();
             }
           });
         }
