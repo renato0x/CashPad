@@ -1037,13 +1037,7 @@
   });
   descriptionInput.addEventListener('blur', () => {
     transferTrailingPrice(descriptionInput, totalValueInput, form.mode, false);
-  });
-  descriptionInput.addEventListener('input', syncDescriptionDateInput);
-  descriptionInput.addEventListener('focus', () => {
-    const description = withoutDescriptionDateSuffix(descriptionInput.value);
-    if(hasDescriptionDateSuffix(descriptionInput.value)){
-      descriptionInput.setSelectionRange(description.length, description.length);
-    }
+    syncDescriptionDateInput();
   });
   dateInput.addEventListener('input', syncDescriptionDateInput);
   dateInput.addEventListener('change', syncDescriptionDateInput);
@@ -1628,6 +1622,8 @@
   }
 
   // ---------- SW Update Notification ----------
+  const SW_UPDATE_SESSION_KEY = 'cashpad:sw-update-requested-at';
+  const SW_UPDATE_RETRY_WINDOW = 30000;
   let swWaiting = null;
   let swReloading = false;
   function reloadUpdatedApp(){
@@ -1636,9 +1632,35 @@
     location.reload();
   }
 
+  function removeUpdateToast(){
+    const toast = document.querySelector('.toast-update');
+    if(toast) toast.remove();
+  }
+
+  function hasRecentUpdateRequest(){
+    const requestedAt = Number(sessionStorage.getItem(SW_UPDATE_SESSION_KEY));
+    return requestedAt > 0 && Date.now() - requestedAt < SW_UPDATE_RETRY_WINDOW;
+  }
+
+  function handleWaitingServiceWorker(worker){
+    if(hasRecentUpdateRequest()){
+      try{
+        worker.postMessage({type: 'SKIP_WAITING'});
+        return;
+      }catch(error){
+        console.warn('Service Worker update:', error);
+        sessionStorage.removeItem(SW_UPDATE_SESSION_KEY);
+      }
+    }
+    swWaiting = worker;
+    showUpdateToast();
+  }
+
   function applyServiceWorkerUpdate(button){
+    sessionStorage.setItem(SW_UPDATE_SESSION_KEY, String(Date.now()));
     button.disabled = true;
     button.textContent = 'Atualizando...';
+    removeUpdateToast();
 
     const reloadTimer = setTimeout(reloadUpdatedApp, 5000);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -1674,16 +1696,16 @@
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js').then(reg => {
       if(reg.waiting){
-        swWaiting = reg.waiting;
-        showUpdateToast();
+        handleWaitingServiceWorker(reg.waiting);
+      } else {
+        sessionStorage.removeItem(SW_UPDATE_SESSION_KEY);
       }
       reg.addEventListener('updatefound', () => {
         const newWorker = reg.installing;
         if(newWorker){
           newWorker.addEventListener('statechange', () => {
             if(newWorker.state === 'installed' && navigator.serviceWorker.controller){
-              swWaiting = newWorker;
-              showUpdateToast();
+              handleWaitingServiceWorker(newWorker);
             }
           });
         }
@@ -1694,6 +1716,11 @@
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       swWaiting = null;
+      removeUpdateToast();
+      if(hasRecentUpdateRequest()){
+        sessionStorage.removeItem(SW_UPDATE_SESSION_KEY);
+        reloadUpdatedApp();
+      }
     });
   }
 
