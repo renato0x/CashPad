@@ -372,7 +372,10 @@
           </button>
         </div>
         <label class="field-label" for="pixKey" style="margin-top:16px;">Chave Pix</label>
-        <input type="text" id="pixKey" placeholder="Ex: email@exemplo.com" maxlength="77" autocomplete="off" aria-describedby="pixKeyHint">
+        <div style="display:flex;gap:8px;align-items:flex-end;">
+          <input type="text" id="pixKey" placeholder="Ex: email@exemplo.com" maxlength="77" autocomplete="off" aria-describedby="pixKeyHint" style="flex:1;">
+          <button class="primary-btn" id="btnSavePixKey" style="height:44px;padding:0 16px;font-size:13px;white-space:nowrap;">Salvar</button>
+        </div>
         <p class="helper-text" id="pixKeyHint" style="margin-top:4px;">Obrigatória para cobrança via WhatsApp</p>
         <button class="ghost-btn danger-btn" id="btnLogout" style="margin-top:24px;">Sair do bloco</button>
       </div>

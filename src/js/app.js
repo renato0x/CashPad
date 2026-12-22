@@ -1424,14 +1424,20 @@
   });
   document.getElementById('infoClose').addEventListener('click', () => closeScreen('screenInfo'));
   
-  // Pix key input handler
-  document.getElementById('pixKey').addEventListener('blur', () => {
+  // Pix key save handler
+  function savePixKey(){
     const newKey = document.getElementById('pixKey').value.trim();
     if(newKey !== state.pixKey){
       state.pixKey = newKey;
       saveExpenses();
+      toast('Chave Pix salva!');
     }
-  });
+  }
+  
+  document.getElementById('btnSavePixKey').addEventListener('click', savePixKey);
+  
+  // Also save on blur as fallback
+  document.getElementById('pixKey').addEventListener('blur', savePixKey);
   document.getElementById('btnCopyInfoCode').addEventListener('click', () => {
     const code = document.getElementById('infoCodeDisplay').textContent;
     navigator.clipboard.writeText(code).then(() => toast('Codigo copiado!'));
