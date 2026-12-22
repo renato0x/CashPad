@@ -1349,8 +1349,8 @@
 
     // Pix key
     if(state.pixKey){
-      msg += '💰 *Chave Pix:* ' + state.pixKey + '\n';
-      msg += '_Pague direto pelo app do banco!_\n';
+      msg += '*Chave Pix:* ' + state.pixKey + '\n';
+      msg += 'Após o pagamento, envie o comprovante aqui.\n';
     }
 
     return msg;
@@ -1435,9 +1435,7 @@
   }
   
   document.getElementById('btnSavePixKey').addEventListener('click', savePixKey);
-  
-  // Also save on blur as fallback
-  document.getElementById('pixKey').addEventListener('blur', savePixKey);
+
   document.getElementById('btnCopyInfoCode').addEventListener('click', () => {
     const code = document.getElementById('infoCodeDisplay').textContent;
     navigator.clipboard.writeText(code).then(() => toast('Codigo copiado!'));
