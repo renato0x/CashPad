@@ -9,7 +9,7 @@
   const fmt = v => (isNaN(v) ? 0 : v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
-  let state = { people: [], expenses: [], settlements: [] };
+  let state = { people: [], expenses: [], settlements: [], pixKey: '' };
   let form = { editingId: null, mode: 'simples', participants: new Set(), items: [], payer: YOU_ID, originalDate: null };
   let db = null;
   let unsubscribe = null;
@@ -332,6 +332,7 @@
         state.people = data.people || [];
         state.expenses = data.expenses || [];
         state.settlements = data.settlements || [];
+        state.pixKey = data.pixKey || '';
         if(data.theme) applyTheme(data.theme, false);
       } else {
         // A cache miss is not proof that the remote document does not exist.
@@ -362,7 +363,8 @@
     return JSON.parse(JSON.stringify({
       people: state.people,
       expenses: state.expenses,
-      settlements: state.settlements
+      settlements: state.settlements,
+      pixKey: state.pixKey
     }));
   }
 
@@ -1343,7 +1345,13 @@
 
     msg += '----------------------------\n';
     msg += '*Saldo final:* voce me deve ' + fmt(receiveTotal) + '\n';
-    msg += '----------------------------\n';
+    msg += '----------------------------\n\n';
+
+    // Pix key
+    if(state.pixKey){
+      msg += '💰 *Chave Pix:* ' + state.pixKey + '\n';
+      msg += '_Pague direto pelo app do banco!_\n';
+    }
 
     return msg;
   }
@@ -1410,10 +1418,20 @@
     const code = getAccessCode();
     if(code){
       document.getElementById('infoCodeDisplay').textContent = code;
+      document.getElementById('pixKey').value = state.pixKey || '';
       openScreen('screenInfo');
     }
   });
   document.getElementById('infoClose').addEventListener('click', () => closeScreen('screenInfo'));
+  
+  // Pix key input handler
+  document.getElementById('pixKey').addEventListener('blur', () => {
+    const newKey = document.getElementById('pixKey').value.trim();
+    if(newKey !== state.pixKey){
+      state.pixKey = newKey;
+      saveExpenses();
+    }
+  });
   document.getElementById('btnCopyInfoCode').addEventListener('click', () => {
     const code = document.getElementById('infoCodeDisplay').textContent;
     navigator.clipboard.writeText(code).then(() => toast('Codigo copiado!'));
@@ -1430,7 +1448,7 @@
     localStorage.removeItem('cashpad:code');
     localStorage.removeItem('cashpad:theme');
     document.documentElement.classList.remove('dark');
-    state = { people: [], expenses: [], settlements: [] };
+    state = { people: [], expenses: [], settlements: [], pixKey: '' };
     updateConnectionStatus();
     closeScreen('screenInfo');
     showLogin();
