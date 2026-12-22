@@ -339,6 +339,9 @@ input.mono-input{ font-family:'IBM Plex Mono', monospace; font-weight:600; font-
 }
 .danger-btn{ color: var(--debit); border-color: var(--debit-soft); }
 .helper-text{ font-size:12px; color:var(--muted); margin-top:6px; }
+.pix-row{ display:flex; gap:8px; align-items:stretch; }
+.pix-row input[type=text]{ flex:1; min-width:0; width:auto; }
+.pix-row .pix-save-btn{ width:auto; flex-shrink:0; margin-top:0; padding:0 18px; font-size:13px; white-space:nowrap; }
 
 /* Detail screen */
 .detail-total{ text-align:center; margin: 10px 0 4px; }
